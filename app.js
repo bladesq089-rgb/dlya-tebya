@@ -521,14 +521,14 @@
     const main = phrase;
     let i = 0, j = 0;
     const stepSmall = () => {
-      if (i <= small.length) { capSmall.textContent = small.slice(0, i); i++; setTimeout(stepSmall, 70); }
-      else setTimeout(stepMain, 260);
+      if (i <= small.length) { capSmall.textContent = small.slice(0, i); i++; setTimeout(stepSmall, 30); }
+      else setTimeout(stepMain, 120);
     };
     const stepMain = () => {
-      if (j <= main.length) { captionText.textContent = main.slice(0, j); j++; setTimeout(stepMain, 85); }
+      if (j <= main.length) { captionText.textContent = main.slice(0, j); j++; setTimeout(stepMain, 32); }
     };
     if (reduceMotion) { capSmall.textContent = small; captionText.textContent = main; return; }
-    setTimeout(stepSmall, 350);
+    setTimeout(stepSmall, 200);
   }
 
   // ---------- Code editor ----------
