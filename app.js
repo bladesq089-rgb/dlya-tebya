@@ -80,12 +80,12 @@
   const HALF = norm([LIGHT[0], LIGHT[1], LIGHT[2] + 1]);
   function norm(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
 
-  // palette: deep crimson -> red -> hot pink -> soft white (16 steps)
+  // palette: deep blood red -> crimson -> warm red, soft rose-white highlights (16 steps)
   const PALETTE = [
-    [70, 0, 22], [98, 0, 30], [128, 2, 40], [156, 4, 52],
-    [184, 8, 66], [208, 14, 84], [228, 22, 104], [242, 36, 124],
-    [252, 56, 142], [255, 80, 160], [255, 106, 176], [255, 134, 192],
-    [255, 164, 208], [255, 194, 224], [255, 224, 240], [255, 255, 255],
+    [58, 0, 12], [84, 0, 16], [110, 1, 20], [136, 3, 24],
+    [160, 5, 30], [182, 8, 36], [202, 12, 44], [218, 18, 52],
+    [230, 26, 62], [240, 38, 74], [246, 54, 88], [250, 74, 104],
+    [252, 100, 124], [254, 130, 148], [255, 164, 176], [255, 206, 210],
   ];
   const NP = PALETTE.length;
 
@@ -117,9 +117,9 @@
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.font = a.font;
-    g.shadowColor = "rgba(255, 70, 160, 0.95)";
+    g.shadowColor = "rgba(230, 25, 55, 0.95)";
     g.shadowBlur = fontPx * dpr * 1.1;
-    g.fillStyle = "rgb(255, 150, 205)";
+    g.fillStyle = "rgb(235, 80, 100)";
     for (let pass = 0; pass < 2; pass++) chars.forEach((ch, c) => g.fillText(ch, c * cellW + cellW / 2, cellH / 2 + dpr * 0.3));
   }
 
@@ -334,8 +334,8 @@
     {
       const pulse = 1 + 0.05 * beatAmt;
       const grd = ctx.createRadialGradient(layout.cx, layout.cy, 0, layout.cx, layout.cy, glowR * pulse);
-      grd.addColorStop(0, "rgba(255, 40, 120, " + (0.30 * grow + 0.06 * beatAmt).toFixed(3) + ")");
-      grd.addColorStop(0.45, "rgba(170, 10, 80, " + (0.12 * grow).toFixed(3) + ")");
+      grd.addColorStop(0, "rgba(215, 18, 48, " + (0.30 * grow + 0.06 * beatAmt).toFixed(3) + ")");
+      grd.addColorStop(0.45, "rgba(140, 6, 30, " + (0.12 * grow).toFixed(3) + ")");
       grd.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = grd;
       ctx.fillRect(0, 0, W, H);
@@ -395,8 +395,8 @@
       ctx.globalCompositeOperation = "lighter";
       const cr = layout.scale * 11 * beat;
       const cg = ctx.createRadialGradient(layout.cx, layout.cy + layout.scale * 1.5, 0, layout.cx, layout.cy + layout.scale * 1.5, cr);
-      cg.addColorStop(0, "rgba(255,120,190," + coreA.toFixed(3) + ")");
-      cg.addColorStop(0.5, "rgba(255,40,130," + (coreA * 0.45).toFixed(3) + ")");
+      cg.addColorStop(0, "rgba(225,60,85," + coreA.toFixed(3) + ")");
+      cg.addColorStop(0.5, "rgba(180,18,45," + (coreA * 0.45).toFixed(3) + ")");
       cg.addColorStop(1, "rgba(255,0,90,0)");
       ctx.fillStyle = cg;
       ctx.fillRect(layout.cx - cr, layout.cy - cr, cr * 2, cr * 2 + layout.scale * 3);
@@ -428,7 +428,7 @@
         const ci = charIndex.get(ch);
 
         const depth = clamp01((z + 12) / 24);
-        const sh = Math.min(1, sbuf[idx] * (0.76 + 0.28 * depth) + 0.07);
+        const sh = Math.min(1, sbuf[idx] * (0.70 + 0.26 * depth) + 0.05);
         const row = Math.max(0, Math.min(NP - 1, Math.round(sh * (NP - 1))));
         const tx = ox + c * gw + gw / 2;
         let size = (0.80 + 0.20 * depth) * (0.84 + 0.16 * fbuf[idx]);
@@ -619,7 +619,6 @@
     { id: "lovesong", label: "Lovesong", src: "lovesong.mp3" },
     { id: "mistake",  label: "mistake",  src: "mistake.mp3" },
   ];
-  const CROSSFADE_MS = 1400;
   const trackBtn = document.getElementById("track");
   const trackName = document.getElementById("trackName");
   const decks = [music, document.getElementById("music2")];
@@ -703,6 +702,9 @@
     setTimeout(() => { intro.hidden = true; }, 850);
     soundBtn.hidden = false;
     trackBtn.hidden = false;
+    lyricsEl.hidden = false;
+    preloadNext();
+    startLyricsLoop();
     resize();
     running = true;
     startTime = performance.now();
@@ -741,41 +743,41 @@
     if (!userMuted && decks[active].paused) tryPlay();
   });
 
-  // ---------- Track switcher ----------
-  let crossTimer = 0;
-  let switching = false;
-  async function nextTrack() {
-    if (switching) return;
-    switching = true;
+  // ---------- Track switcher (instant) ----------
+  function setDeckLevel(i, v) {
+    level[i] = v;
+    if (gains) gains[i].gain.setValueAtTime(v, actx.currentTime);
+    else decks[i].volume = Math.max(0, Math.min(1, master * v));
+  }
+  function preloadNext() {
+    const idle = 1 - active;
+    const next = TRACKS[(trackIdx + 1) % TRACKS.length];
+    const d = decks[idle];
+    d.pause();
+    if (d.getAttribute("src") !== next.src) loadDeck(idle, next);
+    try { d.currentTime = 0; } catch (e) {}
+    setDeckLevel(idle, 0);
+  }
+  function nextTrack() {
     const from = active, to = 1 - active;
     const nextIdx = (trackIdx + 1) % TRACKS.length;
-    clearInterval(crossTimer);
-    loadDeck(to, TRACKS[nextIdx]);
-    level[to] = 0;
-    applyLevels();
-    resumeCtx();
-    const ok = await playDeck(to);
+    // stop the old song immediately
+    decks[from].pause();
+    try { decks[from].currentTime = 0; } catch (e) {}
+    setDeckLevel(from, 0);
+    // start the new one from its beginning, at once
+    const d = decks[to];
+    if (d.getAttribute("src") !== TRACKS[nextIdx].src) loadDeck(to, TRACKS[nextIdx]);
+    try { d.currentTime = 0; } catch (e) {}
     trackIdx = nextIdx;
     active = to;
+    setDeckLevel(to, 1);
+    if (master < 1 && !fadeTimer) { master = 1; applyLevels(); }
+    resumeCtx();
+    playDeck(to);
     showTrack();
-    if (!ok) { decks[from].pause(); level[from] = 0; level[to] = 1; applyLevels(); switching = false; return; }
-    if (master < 1 && !fadeTimer) master = 1;
-    const start = performance.now();
-    const fromLevel = level[from];
-    crossTimer = setInterval(() => {
-      const k = Math.min(1, (performance.now() - start) / CROSSFADE_MS);
-      const e = k * k * (3 - 2 * k);
-      level[from] = fromLevel * (1 - e);
-      level[to] = e;
-      applyLevels();
-      if (k >= 1) {
-        clearInterval(crossTimer);
-        crossTimer = 0;
-        decks[from].pause();
-        level[from] = 0;
-        switching = false;
-      }
-    }, 40);
+    resetLyrics();
+    preloadNext();
   }
   trackBtn.addEventListener("click", nextTrack);
 
@@ -786,6 +788,82 @@
     const ok = await tryPlay();
     if (ok && !started) { level[active] = 1; fadeIn(2200); startExperience(); }
   });
+
+  // ---------- Subtitles ----------
+  // Per track: [start, end, text] in seconds of that mp3. Timings from a Whisper (medium) transcription
+  // with word timestamps; baby text checked against the lyric captions burned into the source video.
+  const LYRICS = {
+    baby: [
+      [0.0, 2.6, "Baby, I don't wanna ever fall in love"],
+      [2.7, 5.3, "Взгляни в мои глаза, что ты видишь там?"],
+      [5.5, 8.0, "Не нужны слова, читай всё по губам"],
+      [8.1, 10.4, "Не такой, как все? Это знаю сам"],
+      [10.6, 13.1, "С каждым божьим днём всё ближе к небесам"],
+      [13.3, 15.8, "Да, я поп-звезда, я кручу косой в машине, а"],
+      [15.9, 18.1, "Мои деньги знают, через что вместе прошли мы, а"],
+      [18.2, 20.8, "Я у микрофона, значит, делаю красиво, а"],
+    ],
+    lovesong: [
+      [0.0, 4.9, "However far away,"],
+      [5.3, 9.2, "I will always love you"],
+      [9.5, 13.6, "However long I stay,"],
+      [14.1, 17.9, "I will always love you"],
+    ],
+    mistake: [
+      [0.8, 5.7, "I know if you look for me, I look you in the eye"],
+      [5.7, 11.1, "I know if you look for me, I look you in the eye"],
+      [11.1, 15.7, "I know if you look for me, I look you in the eye"],
+      [15.8, 20.6, "I know if you look for me, I look you in the eye"],
+      [20.6, 25.2, "I know if you look for me, I look you in the eye"],
+      [25.3, 29.9, "I know if you look for me, I look you in the eye"],
+      [30.0, 34.5, "I know if you look for me, I'll look you in the eye"],
+      [34.6, 39.9, "I know if you look for me, I'll look you in the eye"],
+    ],
+  };
+  const lyricsEl = document.getElementById("lyrics");
+  const lyricsText = document.getElementById("lyricsText");
+  let lyricShown = null;
+  let lyricToken = 0;
+  function resetLyrics() {
+    lyricToken++;
+    lyricShown = -1;
+    lyricsEl.classList.remove("show");
+    lyricsText.textContent = "";
+  }
+  function setLyric(i, text) {
+    if (i === lyricShown) return;
+    lyricShown = i;
+    const token = ++lyricToken;
+    if (lyricsEl.classList.contains("show")) {
+      lyricsEl.classList.remove("show");
+      setTimeout(() => {
+        if (token !== lyricToken) return;
+        lyricsText.textContent = text;
+        if (text) lyricsEl.classList.add("show");
+      }, 220);
+    } else {
+      lyricsText.textContent = text;
+      if (text) lyricsEl.classList.add("show");
+    }
+  }
+  function updateLyrics() {
+    if (!started) return;
+    const cues = LYRICS[TRACKS[trackIdx].id] || [];
+    const t = decks[active].currentTime || 0;
+    let found = -1;
+    for (let i = 0; i < cues.length; i++) {
+      if (t >= cues[i][0] && t < cues[i][1]) { found = i; break; }
+    }
+    if (found < 0) setLyric(-1, "");
+    else setLyric(found, cues[found][2]);
+  }
+  let lyricsRunning = false;
+  function startLyricsLoop() {
+    if (lyricsRunning) return;
+    lyricsRunning = true;
+    const step = () => { updateLyrics(); requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
 
   // debug hook for screenshots
   window.__startForTest = () => startExperience();
