@@ -317,9 +317,9 @@
     const formDur = reduceMotion ? 0.01 : 4.2;
     const form = clamp01((t - 0.1) / formDur);        // assembly progress
     const grow = easeInOut(form);
-    const rotY = reduceMotion ? 0.28 : 0.42 * Math.sin(t * 0.33) + 0.16;
-    const rotZ = -0.06 + (reduceMotion ? 0 : 0.025 * Math.sin(t * 0.21));
-    const rotX = -0.10 + (reduceMotion ? 0 : 0.05 * Math.sin(t * 0.23));
+    const rotY = reduceMotion ? 0.28 : 0.42 * Math.sin(t * 0.6) + 0.16;
+    const rotZ = -0.06 + (reduceMotion ? 0 : 0.025 * Math.sin(t * 0.38));
+    const rotX = -0.10 + (reduceMotion ? 0 : 0.05 * Math.sin(t * 0.42));
     const beatAmt = reduceMotion ? 0 : heartbeat(Math.max(0, t - 3.0));
     const beat = 1 + 0.06 * beatAmt * easeOutCubic(clamp01((t - 3.0) / 1.5));
     const cy = Math.cos(rotY), sy = Math.sin(rotY);
