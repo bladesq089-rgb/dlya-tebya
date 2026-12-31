@@ -82,10 +82,10 @@
 
   // palette: deep blood red -> crimson -> warm red, soft rose-white highlights (16 steps)
   const PALETTE = [
-    [58, 0, 12], [84, 0, 16], [110, 1, 20], [136, 3, 24],
-    [160, 5, 30], [182, 8, 36], [202, 12, 44], [218, 18, 52],
-    [230, 26, 62], [240, 38, 74], [246, 54, 88], [250, 74, 104],
-    [252, 100, 124], [254, 130, 148], [255, 164, 176], [255, 206, 210],
+    [36, 0, 4], [52, 0, 6], [68, 0, 8], [84, 1, 10],
+    [100, 2, 12], [116, 3, 14], [130, 4, 16], [144, 6, 18],
+    [156, 8, 20], [168, 10, 22], [178, 14, 24], [188, 20, 28],
+    [198, 30, 34], [208, 44, 44], [218, 64, 60], [228, 96, 88],
   ];
   const NP = PALETTE.length;
 
@@ -117,9 +117,9 @@
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.font = a.font;
-    g.shadowColor = "rgba(230, 25, 55, 0.95)";
+    g.shadowColor = "rgba(170, 6, 18, 0.95)";
     g.shadowBlur = fontPx * dpr * 1.1;
-    g.fillStyle = "rgb(235, 80, 100)";
+    g.fillStyle = "rgb(180, 20, 30)";
     for (let pass = 0; pass < 2; pass++) chars.forEach((ch, c) => g.fillText(ch, c * cellW + cellW / 2, cellH / 2 + dpr * 0.3));
   }
 
@@ -334,8 +334,8 @@
     {
       const pulse = 1 + 0.05 * beatAmt;
       const grd = ctx.createRadialGradient(layout.cx, layout.cy, 0, layout.cx, layout.cy, glowR * pulse);
-      grd.addColorStop(0, "rgba(215, 18, 48, " + (0.30 * grow + 0.06 * beatAmt).toFixed(3) + ")");
-      grd.addColorStop(0.45, "rgba(140, 6, 30, " + (0.12 * grow).toFixed(3) + ")");
+      grd.addColorStop(0, "rgba(150, 6, 18, " + (0.30 * grow + 0.06 * beatAmt).toFixed(3) + ")");
+      grd.addColorStop(0.45, "rgba(90, 2, 10, " + (0.12 * grow).toFixed(3) + ")");
       grd.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = grd;
       ctx.fillRect(0, 0, W, H);
@@ -395,9 +395,9 @@
       ctx.globalCompositeOperation = "lighter";
       const cr = layout.scale * 11 * beat;
       const cg = ctx.createRadialGradient(layout.cx, layout.cy + layout.scale * 1.5, 0, layout.cx, layout.cy + layout.scale * 1.5, cr);
-      cg.addColorStop(0, "rgba(225,60,85," + coreA.toFixed(3) + ")");
-      cg.addColorStop(0.5, "rgba(180,18,45," + (coreA * 0.45).toFixed(3) + ")");
-      cg.addColorStop(1, "rgba(255,0,90,0)");
+      cg.addColorStop(0, "rgba(170,14,24," + coreA.toFixed(3) + ")");
+      cg.addColorStop(0.5, "rgba(120,4,14," + (coreA * 0.45).toFixed(3) + ")");
+      cg.addColorStop(1, "rgba(120,0,10,0)");
       ctx.fillStyle = cg;
       ctx.fillRect(layout.cx - cr, layout.cy - cr, cr * 2, cr * 2 + layout.scale * 3);
       ctx.globalCompositeOperation = "source-over";
