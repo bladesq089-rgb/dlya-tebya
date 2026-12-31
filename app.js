@@ -829,22 +829,15 @@
     lyricShown = -1;
     lyricsEl.classList.remove("show");
     lyricsText.textContent = "";
+    lastTyped = null;
   }
+  let lastTyped = null;
   function setLyric(i, text) {
-    if (i === lyricShown) return;
-    lyricShown = i;
-    const token = ++lyricToken;
-    if (lyricsEl.classList.contains("show")) {
-      lyricsEl.classList.remove("show");
-      setTimeout(() => {
-        if (token !== lyricToken) return;
-        lyricsText.textContent = text;
-        if (text) lyricsEl.classList.add("show");
-      }, 220);
-    } else {
-      lyricsText.textContent = text;
-      if (text) lyricsEl.classList.add("show");
-    }
+    if (i !== lyricShown) { lyricShown = i; }
+    if (text === lastTyped) return;
+    lastTyped = text;
+    lyricsText.textContent = text;
+    if (!lyricsEl.classList.contains("show")) lyricsEl.classList.add("show");
   }
   function updateLyrics() {
     if (!started) return;
@@ -854,8 +847,12 @@
     for (let i = 0; i < cues.length; i++) {
       if (t >= cues[i][0] && t < cues[i][1]) { found = i; break; }
     }
-    if (found < 0) setLyric(-1, "");
-    else setLyric(found, cues[found][2]);
+    if (found < 0) { setLyric(-1, ""); return; }
+    const [s0, e0, full] = cues[found];
+    // typewriter: the line is typed out over the first 75% of its time, in sync with the song
+    const k = Math.min(1, Math.max(0, (t - s0) / Math.max(0.3, (e0 - s0) * 0.75)));
+    const n = Math.max(1, Math.ceil(full.length * k));
+    setLyric(found, full.slice(0, n));
   }
   let lyricsRunning = false;
   function startLyricsLoop() {
