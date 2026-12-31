@@ -615,9 +615,9 @@
   // Чтобы добавить песню, положите mp3 в папку сайта и допишите строку сюда.
   // Первая песня в списке играет по умолчанию. Выбор: ?song=<id>
   const TRACKS = [
+    { id: "baby",     label: "baby",     src: "baby.mp3" },
     { id: "lovesong", label: "Lovesong", src: "lovesong.mp3" },
     { id: "mistake",  label: "mistake",  src: "mistake.mp3" },
-    { id: "baby",     label: "baby",     src: "baby.mp3" },
   ];
   const CROSSFADE_MS = 1400;
   const trackBtn = document.getElementById("track");
