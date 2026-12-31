@@ -32,6 +32,7 @@
     <div class="codewrap"><pre id="code"></pre></div>
   </section>
 
+  <button id="track" class="track" type="button" aria-label="Сменить песню" hidden><span class="note">♪</span><span id="trackName"></span></button>
   <button id="sound" class="sound" aria-label="Выключить музыку" hidden>
     <svg viewBox="0 0 24 24" class="on"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     <svg viewBox="0 0 24 24" class="off"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -42,7 +43,8 @@
   <button id="open" class="open"><span>открыть</span> <span class="spark">✨</span></button>
 </div>
 
-<audio id="music" src="music.mp3" loop preload="auto" playsinline></audio>
+<audio id="music" loop preload="auto" playsinline></audio>
+<audio id="music2" loop preload="auto" playsinline></audio>
 <script src="app.js"></script>
 </body>
 </html>

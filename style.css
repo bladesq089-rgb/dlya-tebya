@@ -76,3 +76,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Robot
 .cap-small{font-size:.78em;color:#7d7680;margin-bottom:.45em;letter-spacing:.04em;min-height:1em}
 .cap-main{white-space:nowrap}
 #caption{font-size:clamp(16px,4.6vw,24px)}
+
+.track{position:absolute;right:66px;top:calc(var(--safe-top) + 18px);height:32px;padding:0 13px 0 11px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:#a39ba8;
+  font:500 13px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,sans-serif;letter-spacing:.02em;
+  display:flex;align-items:center;gap:6px;cursor:pointer;z-index:3;opacity:.85;white-space:nowrap;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:color .3s ease,border-color .3s ease}
+.track[hidden]{display:none}
+.track .note{color:#ff7ac2;font-size:14px}
+.track:active{border-color:rgba(255,122,194,.45);color:#f4e9f1}
+.track:focus-visible{outline:2px solid #ff7ac2;outline-offset:2px}

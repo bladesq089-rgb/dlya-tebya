@@ -612,17 +612,89 @@
   }
 
   // ---------- Music ----------
+  // Чтобы добавить песню, положите mp3 в папку сайта и допишите строку сюда.
+  // Первая песня в списке играет по умолчанию. Выбор: ?song=<id>
+  const TRACKS = [
+    { id: "lovesong", label: "Lovesong", src: "lovesong.mp3" },
+    { id: "mistake",  label: "mistake",  src: "mistake.mp3" },
+    { id: "baby",     label: "baby",     src: "baby.mp3" },
+  ];
+  const CROSSFADE_MS = 1400;
+  const trackBtn = document.getElementById("track");
+  const trackName = document.getElementById("trackName");
+  const decks = [music, document.getElementById("music2")];
+  decks.forEach((d) => { d.loop = true; d.preload = "auto"; });
+
+  const wantSong = (params.get("song") || "").trim().toLowerCase();
+  let trackIdx = Math.max(0, TRACKS.findIndex((t) => t.id.toLowerCase() === wantSong));
+  let active = 0;            // which deck is currently audible
+  let userMuted = false;
+  let master = 0;            // overall fade-in level 0..1
+  const level = [0, 0];      // per-deck crossfade level 0..1
+
+  // iPhone ignores audio.volume, so route through Web Audio gain nodes when possible.
+  let actx = null, masterGain = null, gains = null;
+  function setupWebAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      // Use Web Audio only where the element volume is read-only (iPhone); elsewhere plain volume is simpler.
+      const probe = document.createElement("audio");
+      probe.volume = 0.5;
+      if (Math.abs(probe.volume - 0.5) < 0.01) return;
+      actx = new AC();
+      masterGain = actx.createGain();
+      masterGain.gain.value = 0;
+      masterGain.connect(actx.destination);
+      gains = decks.map((d) => {
+        const src = actx.createMediaElementSource(d);
+        const g = actx.createGain();
+        g.gain.value = 0;
+        src.connect(g); g.connect(masterGain);
+        return g;
+      });
+    } catch (e) { actx = null; gains = null; }
+  }
+  function resumeCtx() { if (actx && actx.state !== "running") { try { actx.resume(); } catch (e) {} } }
+  function applyLevels() {
+    if (gains) {
+      const now = actx.currentTime;
+      masterGain.gain.setTargetAtTime(master, now, 0.02);
+      gains.forEach((g, i) => g.gain.setTargetAtTime(level[i], now, 0.02));
+    } else {
+      decks.forEach((d, i) => { d.volume = Math.max(0, Math.min(1, master * level[i])); });
+    }
+  }
+
+  function loadDeck(i, track) {
+    const d = decks[i];
+    d.src = track.src;
+    d.loop = true;
+    d.load();
+  }
+  function showTrack() {
+    const t = TRACKS[trackIdx];
+    trackName.textContent = t.label;
+    trackBtn.setAttribute("aria-label", "Сейчас играет " + t.label + ". Сменить песню");
+    trackBtn.dataset.song = t.id;
+  }
+  setupWebAudio();
+  loadDeck(0, TRACKS[trackIdx]);
+  showTrack();
+
   let fadeTimer = 0;
   function fadeIn(ms) {
     clearInterval(fadeTimer);
     const start = performance.now();
-    music.volume = 0;
+    const from = master;
     fadeTimer = setInterval(() => {
       const k = Math.min(1, (performance.now() - start) / ms);
-      music.volume = k;
+      master = from + (1 - from) * k;
+      applyLevels();
       if (k >= 1) clearInterval(fadeTimer);
-    }, 50);
+    }, 40);
   }
+
   let started = false;
   function startExperience() {
     if (started) return;
@@ -630,6 +702,7 @@
     intro.classList.add("gone");
     setTimeout(() => { intro.hidden = true; }, 850);
     soundBtn.hidden = false;
+    trackBtn.hidden = false;
     resize();
     running = true;
     startTime = performance.now();
@@ -638,32 +711,80 @@
     setTimeout(() => runEditor(performance.now()), 500);
   }
 
-  function tryPlay() {
-    const p = music.play();
+  function playDeck(i) {
+    const d = decks[i];
+    d.muted = userMuted;
+    const p = d.play();
     if (p && p.then) return p.then(() => true).catch(() => false);
-    return Promise.resolve(!music.paused);
+    return Promise.resolve(!d.paused);
+  }
+  function tryPlay() {
+    resumeCtx();
+    return playDeck(active);
   }
 
   openBtn.addEventListener("click", async () => {
-    music.muted = false;
+    userMuted = false;
+    decks.forEach((d) => { d.muted = false; });
+    level[active] = 1;
+    applyLevels();
     const ok = await tryPlay();
     if (ok) fadeIn(2200);
     startExperience();
   });
 
   soundBtn.addEventListener("click", () => {
-    music.muted = !music.muted;
-    soundBtn.classList.toggle("muted", music.muted);
-    soundBtn.setAttribute("aria-label", music.muted ? "Включить музыку" : "Выключить музыку");
-    if (!music.muted && music.paused) tryPlay();
+    userMuted = !userMuted;
+    decks.forEach((d) => { d.muted = userMuted; });
+    soundBtn.classList.toggle("muted", userMuted);
+    soundBtn.setAttribute("aria-label", userMuted ? "Включить музыку" : "Выключить музыку");
+    if (!userMuted && decks[active].paused) tryPlay();
   });
+
+  // ---------- Track switcher ----------
+  let crossTimer = 0;
+  let switching = false;
+  async function nextTrack() {
+    if (switching) return;
+    switching = true;
+    const from = active, to = 1 - active;
+    const nextIdx = (trackIdx + 1) % TRACKS.length;
+    clearInterval(crossTimer);
+    loadDeck(to, TRACKS[nextIdx]);
+    level[to] = 0;
+    applyLevels();
+    resumeCtx();
+    const ok = await playDeck(to);
+    trackIdx = nextIdx;
+    active = to;
+    showTrack();
+    if (!ok) { decks[from].pause(); level[from] = 0; level[to] = 1; applyLevels(); switching = false; return; }
+    if (master < 1 && !fadeTimer) master = 1;
+    const start = performance.now();
+    const fromLevel = level[from];
+    crossTimer = setInterval(() => {
+      const k = Math.min(1, (performance.now() - start) / CROSSFADE_MS);
+      const e = k * k * (3 - 2 * k);
+      level[from] = fromLevel * (1 - e);
+      level[to] = e;
+      applyLevels();
+      if (k >= 1) {
+        clearInterval(crossTimer);
+        crossTimer = 0;
+        decks[from].pause();
+        level[from] = 0;
+        switching = false;
+      }
+    }, 40);
+  }
+  trackBtn.addEventListener("click", nextTrack);
 
   // Try autoplay; if the browser allows it, skip the intro. Otherwise wait for the tap.
   resize();
   draw(0);
   window.addEventListener("load", async () => {
     const ok = await tryPlay();
-    if (ok && !started) { fadeIn(2200); startExperience(); }
+    if (ok && !started) { level[active] = 1; fadeIn(2200); startExperience(); }
   });
 
   // debug hook for screenshots
