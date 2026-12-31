@@ -80,12 +80,12 @@
   const HALF = norm([LIGHT[0], LIGHT[1], LIGHT[2] + 1]);
   function norm(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
 
-  // palette: deep blood red -> crimson -> warm red, soft rose-white highlights (16 steps)
+  // palette: crimson -> pink -> white (16 steps)
   const PALETTE = [
-    [36, 0, 4], [52, 0, 6], [68, 0, 8], [84, 1, 10],
-    [100, 2, 12], [116, 3, 14], [130, 4, 16], [144, 6, 18],
-    [156, 8, 20], [168, 10, 22], [178, 14, 24], [188, 20, 28],
-    [198, 30, 34], [208, 44, 44], [218, 64, 60], [228, 96, 88],
+    [70, 0, 22], [98, 0, 30], [128, 2, 40], [156, 4, 52],
+    [184, 8, 66], [208, 14, 84], [228, 22, 104], [242, 36, 124],
+    [252, 56, 142], [255, 80, 160], [255, 106, 176], [255, 134, 192],
+    [255, 164, 208], [255, 194, 224], [255, 224, 240], [255, 255, 255],
   ];
   const NP = PALETTE.length;
 
@@ -117,9 +117,9 @@
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.font = a.font;
-    g.shadowColor = "rgba(170, 6, 18, 0.95)";
+    g.shadowColor = "rgba(255, 70, 160, 0.95)";
     g.shadowBlur = fontPx * dpr * 1.1;
-    g.fillStyle = "rgb(180, 20, 30)";
+    g.fillStyle = "rgb(255, 150, 205)";
     for (let pass = 0; pass < 2; pass++) chars.forEach((ch, c) => g.fillText(ch, c * cellW + cellW / 2, cellH / 2 + dpr * 0.3));
   }
 
@@ -334,8 +334,8 @@
     {
       const pulse = 1 + 0.05 * beatAmt;
       const grd = ctx.createRadialGradient(layout.cx, layout.cy, 0, layout.cx, layout.cy, glowR * pulse);
-      grd.addColorStop(0, "rgba(150, 6, 18, " + (0.30 * grow + 0.06 * beatAmt).toFixed(3) + ")");
-      grd.addColorStop(0.45, "rgba(90, 2, 10, " + (0.12 * grow).toFixed(3) + ")");
+      grd.addColorStop(0, "rgba(255, 40, 120, " + (0.30 * grow + 0.06 * beatAmt).toFixed(3) + ")");
+      grd.addColorStop(0.45, "rgba(170, 10, 80, " + (0.12 * grow).toFixed(3) + ")");
       grd.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = grd;
       ctx.fillRect(0, 0, W, H);
@@ -395,9 +395,9 @@
       ctx.globalCompositeOperation = "lighter";
       const cr = layout.scale * 11 * beat;
       const cg = ctx.createRadialGradient(layout.cx, layout.cy + layout.scale * 1.5, 0, layout.cx, layout.cy + layout.scale * 1.5, cr);
-      cg.addColorStop(0, "rgba(170,14,24," + coreA.toFixed(3) + ")");
-      cg.addColorStop(0.5, "rgba(120,4,14," + (coreA * 0.45).toFixed(3) + ")");
-      cg.addColorStop(1, "rgba(120,0,10,0)");
+      cg.addColorStop(0, "rgba(255,120,190," + coreA.toFixed(3) + ")");
+      cg.addColorStop(0.5, "rgba(255,40,130," + (coreA * 0.45).toFixed(3) + ")");
+      cg.addColorStop(1, "rgba(255,0,90,0)");
       ctx.fillStyle = cg;
       ctx.fillRect(layout.cx - cr, layout.cy - cr, cr * 2, cr * 2 + layout.scale * 3);
       ctx.globalCompositeOperation = "source-over";
