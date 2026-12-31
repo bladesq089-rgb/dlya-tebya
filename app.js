@@ -36,72 +36,71 @@
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------- Heart geometry ----------
-  // Parametric 3D heart: the classic 2D heart curve, filled from centre to edge (s),
-  // inflated along z so the middle is thick and the outline is thin.
+  // Parametric 3D heart: classic heart curve filled centre->edge (s), inflated along z.
+  // A high exponent keeps the body thick almost to the outline, then rounds off: a plump heart.
   function heartOutline(u) {
-    const x = 16 * Math.pow(Math.sin(u), 3);
+    const su = Math.sin(u);
+    const x = 16 * su * su * su;
     const y = 13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u);
-    return [x, y + 2.0];
+    // slightly fuller lobes, slightly softer bottom tip
+    return [x * 1.02, y * 0.98 + 2.0];
   }
-  const THICK = 7.2;
-  function heartPoint(u, s, side, bloom) {
+  const THICK = 11.5;
+  function heartPoint(u, s, side, shell) {
     const [hx, hy] = heartOutline(u);
-    // bloom: start as a small tight cluster, then grow into the full heart
-    const g = 0.10 + 0.90 * bloom;
-    const puff = Math.pow(Math.max(0, 1 - Math.pow(s, 2.4)), 0.55);
-    return [hx * s * g, hy * s * g, side * THICK * puff * (0.35 + 0.65 * g)];
+    const k = shell || 1;
+    const q = Math.pow(s, 5.0);
+    const puff = Math.pow(Math.max(0, 1 - q), 0.42);
+    // gentle extra bulge on the front face centre
+    const bulge = 1 + 0.10 * (1 - s) * (side > 0 ? 1 : 0.6);
+    return [hx * s * k, hy * s * k, side * THICK * puff * bulge * k];
   }
 
-  const NU = 180, NS = 30;
-  // grid of vertices per side: ring j=0 is the centre, ring j=NS the outline
+  const NU = 120, NS = 18;
   const verts = [];
   for (const side of [1, -1]) {
     for (let j = 0; j <= NS; j++) {
       const s = j / NS;
-      for (let i = 0; i < NU; i++) {
-        verts.push({ u: (i / NU) * Math.PI * 2, s, side });
-      }
+      for (let i = 0; i < NU; i++) verts.push({ u: (i / NU) * Math.PI * 2, s, side });
     }
   }
-  const vid = (sideIdx, j, i) => sideIdx * (NS + 1) * NU + j * NU + ((i % NU) + NU) % NU;
+  const vid = (sd, j, i) => sd * (NS + 1) * NU + j * NU + ((i % NU) + NU) % NU;
   const tris = [];
   for (let sd = 0; sd < 2; sd++) {
     for (let j = 0; j < NS; j++) {
       for (let i = 0; i < NU; i++) {
         const a = vid(sd, j, i), b = vid(sd, j, i + 1), c = vid(sd, j + 1, i), d = vid(sd, j + 1, i + 1);
-        if (j === 0) { tris.push(a, c, d); }
-        else { tris.push(a, c, d, a, d, b); }
+        if (j === 0) tris.push(a, c, d);
+        else tris.push(a, c, d, a, d, b);
       }
     }
   }
 
-  const LIGHT = norm([-0.45, 0.70, 0.55]);
+  const LIGHT = norm([-0.40, 0.62, 0.68]);
+  const HALF = norm([LIGHT[0], LIGHT[1], LIGHT[2] + 1]);
   function norm(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
-  function shade(n) {
-    const diffuse = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
-    const rim = Math.pow(1 - Math.abs(n[2]), 4) * 0.55;
-    return Math.min(1, 0.34 + diffuse * 0.72 + rim);
-  }
 
-  // palette: deep red -> magenta -> pink -> white
+  // palette: deep crimson -> red -> hot pink -> soft white (16 steps)
   const PALETTE = [
-    [128, 6, 44], [170, 8, 62], [206, 14, 86], [230, 26, 112],
-    [244, 48, 140], [255, 80, 166], [255, 118, 188], [255, 160, 210],
-    [255, 200, 230], [255, 232, 244], [255, 255, 255],
+    [70, 0, 22], [98, 0, 30], [128, 2, 40], [156, 4, 52],
+    [184, 8, 66], [208, 14, 84], [228, 22, 104], [242, 36, 124],
+    [252, 56, 142], [255, 80, 160], [255, 106, 176], [255, 134, 192],
+    [255, 164, 208], [255, 194, 224], [255, 224, 240], [255, 255, 255],
   ];
+  const NP = PALETTE.length;
 
-  // ---------- Glyph atlas ----------
-  let atlas = null, cellW = 0, cellH = 0, fontPx = 10, dpr = 1;
+  // ---------- Glyph atlases ----------
+  let atlas = null, glowAtlas = null, cellW = 0, cellH = 0, fontPx = 10, dpr = 1;
   const chars = Array.from(new Set(Array.from(glyphWord))).filter(c => c !== " ");
   const charIndex = new Map(chars.map((c, i) => [c, i]));
 
   function buildAtlas() {
-    const pad = 2;
+    const pad = 3;
     cellW = Math.ceil(fontPx * 0.64 * dpr) + pad * 2;
     cellH = Math.ceil(fontPx * 1.2 * dpr) + pad * 2;
     atlas = document.createElement("canvas");
     atlas.width = cellW * chars.length;
-    atlas.height = cellH * PALETTE.length;
+    atlas.height = cellH * NP;
     const a = atlas.getContext("2d");
     a.textAlign = "center";
     a.textBaseline = "middle";
@@ -110,14 +109,101 @@
       a.fillStyle = "rgb(" + col[0] + "," + col[1] + "," + col[2] + ")";
       chars.forEach((ch, c) => a.fillText(ch, c * cellW + cellW / 2, r * cellH + cellH / 2 + dpr * 0.3));
     });
+    // glow atlas: one row of soft bright glyphs, used additively for bloom
+    glowAtlas = document.createElement("canvas");
+    glowAtlas.width = cellW * chars.length;
+    glowAtlas.height = cellH;
+    const g = glowAtlas.getContext("2d");
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = a.font;
+    g.shadowColor = "rgba(255, 70, 160, 0.95)";
+    g.shadowBlur = fontPx * dpr * 1.1;
+    g.fillStyle = "rgb(255, 150, 205)";
+    for (let pass = 0; pass < 2; pass++) chars.forEach((ch, c) => g.fillText(ch, c * cellW + cellW / 2, cellH / 2 + dpr * 0.3));
+  }
+
+  // ---------- Background assets ----------
+  let bgCanvas = null;
+  const stars = [];
+  const sparkles = [];
+  const floaters = [];
+  function rand(seed) { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+  function buildBackground() {
+    bgCanvas = document.createElement("canvas");
+    bgCanvas.width = Math.round(W * dpr);
+    bgCanvas.height = Math.round(H * dpr);
+    const b = bgCanvas.getContext("2d");
+    b.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const grd = b.createRadialGradient(W * 0.5, H * 0.42, 0, W * 0.5, H * 0.45, Math.max(W, H) * 0.75);
+    grd.addColorStop(0, "#1c0718");
+    grd.addColorStop(0.45, "#10040f");
+    grd.addColorStop(1, "#040105");
+    b.fillStyle = grd;
+    b.fillRect(0, 0, W, H);
+    // starry field
+    const n = Math.round((W * H) / 2600);
+    for (let i = 0; i < n; i++) {
+      const x = rand(i * 3 + 1) * W, y = rand(i * 3 + 2) * H;
+      const r = 0.3 + rand(i * 3 + 3) * 0.9;
+      const a = 0.15 + rand(i * 7 + 5) * 0.55;
+      b.fillStyle = "rgba(" + (255) + "," + (200 + Math.round(rand(i) * 55)) + ",235," + a.toFixed(3) + ")";
+      b.beginPath(); b.arc(x, y, r, 0, Math.PI * 2); b.fill();
+    }
+    // vignette
+    const vg = b.createRadialGradient(W * 0.5, H * 0.48, Math.min(W, H) * 0.35, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+    vg.addColorStop(0, "rgba(0,0,0,0)");
+    vg.addColorStop(1, "rgba(0,0,0,0.72)");
+    b.fillStyle = vg;
+    b.fillRect(0, 0, W, H);
+
+    stars.length = 0;
+    for (let i = 0; i < 26; i++) stars.push({ x: rand(i + 40) * W, y: rand(i + 90) * H, p: rand(i + 140) * 6.28, s: 0.8 + rand(i + 200) * 1.4 });
+    sparkles.length = 0;
+    for (let i = 0; i < 46; i++) sparkles.push({
+      x: rand(i + 300) * W, y: rand(i + 400) * H, vy: 6 + rand(i + 500) * 14,
+      p: rand(i + 600) * 6.28, s: 0.8 + rand(i + 700) * 1.8, drift: (rand(i + 800) - 0.5) * 8,
+    });
+    floaters.length = 0;
+    for (let i = 0; i < 7; i++) floaters.push({
+      x: (0.06 + rand(i + 900) * 0.88) * W, y: rand(i + 1000) * H, vy: 10 + rand(i + 1100) * 12,
+      size: 9 + rand(i + 1200) * 12, p: rand(i + 1300) * 6.28, a: 0.16 + rand(i + 1400) * 0.22,
+    });
+  }
+
+  let sparkSprite = null;
+  function buildSparkSprite() {
+    sparkSprite = document.createElement("canvas");
+    sparkSprite.width = 64; sparkSprite.height = 64;
+    const s = sparkSprite.getContext("2d");
+    const g = s.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "rgba(255,225,242,1)");
+    g.addColorStop(0.18, "rgba(255,150,205,0.75)");
+    g.addColorStop(0.45, "rgba(255,70,160,0.22)");
+    g.addColorStop(1, "rgba(255,40,140,0)");
+    s.fillStyle = g;
+    s.fillRect(0, 0, 64, 64);
+  }
+
+  // small heart path
+  function heartPath(c, x, y, s) {
+    c.beginPath();
+    c.moveTo(x, y + s * 0.35);
+    c.bezierCurveTo(x, y, x - s * 0.5, y - s * 0.1, x - s * 0.5, y - s * 0.45);
+    c.bezierCurveTo(x - s * 0.5, y - s * 0.8, x - s * 0.05, y - s * 0.85, x, y - s * 0.5);
+    c.bezierCurveTo(x + s * 0.05, y - s * 0.85, x + s * 0.5, y - s * 0.8, x + s * 0.5, y - s * 0.45);
+    c.bezierCurveTo(x + s * 0.5, y - s * 0.1, x, y, x, y + s * 0.35);
+    c.closePath();
   }
 
   // ---------- Sizing ----------
   let W = 0, H = 0, layout = {};
   let gw = 6, gh = 9, cols = 0, rows = 0;
-  let zbuf = null, sbuf = null;
+  let zbuf = null, sbuf = null, fbuf = null, seedX = null, seedY = null, seedD = null;
+  let glowLayer = null, glowCtx = null;
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth; H = window.innerHeight;
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
@@ -126,24 +212,52 @@
     const availTop = Math.max(top + 8, H * 0.17);
     const availBottom = edTop - 6;
     const availH = Math.max(120, availBottom - availTop);
-    const heartW = Math.min(W * 0.96, availH * 0.98);
-    fontPx = Math.max(6, Math.min(10.5, heartW / 50));
-    layout = { cx: W / 2, cy: availTop + availH * 0.50, scale: heartW / 34.5 };
+    const heartW = Math.min(W * 0.92, availH * 0.94);
+    fontPx = Math.max(5.5, Math.min(9.5, heartW / 58));
+    layout = { cx: W / 2, cy: availTop + availH * 0.50, scale: heartW / 35.5, top: availTop, bottom: availBottom };
     buildAtlas();
+    buildBackground();
+    buildSparkSprite();
     gw = fontPx * 0.64;
-    gh = fontPx * 1.12;
+    gh = fontPx * 1.08;
     cols = Math.ceil(W / gw) + 1;
     rows = Math.ceil(H / gh) + 1;
-    zbuf = new Float32Array(cols * rows);
-    sbuf = new Float32Array(cols * rows);
+    const N = cols * rows;
+    zbuf = new Float32Array(N);
+    sbuf = new Float32Array(N);
+    fbuf = new Float32Array(N); // facing: |n.z|
+    seedX = new Float32Array(N); seedY = new Float32Array(N); seedD = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const ang = rand(i + 1) * Math.PI * 2;
+      const rad = Math.max(W, H) * (0.35 + rand(i + 5000) * 0.55);
+      seedX[i] = layout.cx + Math.cos(ang) * rad * (0.6 + rand(i + 9000) * 0.6);
+      seedY[i] = layout.cy + Math.sin(ang) * rad;
+      seedD[i] = rand(i + 13000);
+    }
+    glowLayer = document.createElement("canvas");
+    glowLayer.width = Math.max(1, Math.round(W * dpr * 0.5));
+    glowLayer.height = Math.max(1, Math.round(H * dpr * 0.5));
+    glowCtx = glowLayer.getContext("2d");
   }
   window.addEventListener("resize", resize);
 
   // ---------- Render ----------
-  const VP = new Float32Array(verts.length * 5); // sx, sy, z, shade
+  const VP = new Float32Array(verts.length * 5);
+  const WPOS = new Float32Array(verts.length * 5); // sx, sy, z, light, facing
   let startTime = 0;
   let running = false;
   function easeInOut(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+  function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+
+  // double-beat heartbeat, ~70 bpm
+  function heartbeat(t) {
+    const period = 60 / 70;
+    const p = (t % period) / period;
+    const b1 = Math.exp(-Math.pow((p - 0.06) / 0.05, 2));
+    const b2 = 0.62 * Math.exp(-Math.pow((p - 0.22) / 0.055, 2));
+    return Math.min(1, b1 + b2);
+  }
 
   function frame(now) {
     if (!running) return;
@@ -151,75 +265,158 @@
     requestAnimationFrame(frame);
   }
 
+  let lastT = 0;
+  function drawBackground(t) {
+    const dt = Math.min(0.05, Math.max(0, t - lastT));
+    lastT = t;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(bgCanvas, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // twinkling stars
+    for (const s of stars) {
+      const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.3 + s.p));
+      ctx.fillStyle = "rgba(255,225,245," + a.toFixed(3) + ")";
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.s, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // drifting small hearts
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const f of floaters) {
+      if (!reduceMotion) f.y -= f.vy * dt;
+      if (f.y < -30) { f.y = H + 30; }
+      const x = f.x + Math.sin(t * 0.6 + f.p) * 10;
+      const a = f.a * (0.7 + 0.3 * Math.sin(t * 0.9 + f.p));
+      ctx.font = f.size.toFixed(1) + "px -apple-system, 'Segoe UI Symbol', sans-serif";
+      ctx.fillStyle = "rgba(255,90,170," + a.toFixed(3) + ")";
+      ctx.shadowColor = "rgba(255,60,150,0.6)";
+      ctx.shadowBlur = 8;
+      ctx.fillText("♥", x, f.y);
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+
+    // sparkles
+    ctx.globalCompositeOperation = "lighter";
+    for (const s of sparkles) {
+      if (!reduceMotion) { s.y -= s.vy * dt; s.x += s.drift * dt; }
+      if (s.y < -5) { s.y = H + 5; }
+      if (s.x < -5) s.x = W + 5; else if (s.x > W + 5) s.x = -5;
+      const tw = 0.5 + 0.5 * Math.sin(t * 2.2 + s.p);
+      const a = 0.25 + 0.65 * tw;
+      const r = s.s * (0.8 + 0.4 * tw);
+      ctx.globalAlpha = a;
+      const d = r * 8;
+      ctx.drawImage(sparkSprite, s.x - d / 2, s.y - d / 2, d, d);
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+
   function draw(t) {
-    const bloomDur = reduceMotion ? 0.01 : 3.6;
-    const bloom = easeInOut(Math.min(1, Math.max(0, (t - 0.15) / bloomDur)));
-    const rotY = reduceMotion ? 0.3 : 0.55 * Math.sin(t * 0.36) + 0.12;
-    const rotX = -0.05 + (reduceMotion ? 0 : 0.06 * Math.sin(t * 0.25));
-    const beat = reduceMotion ? 1 : 1 + 0.02 * Math.pow(Math.max(0, Math.sin(t * 2.1)), 8);
+    const formDur = reduceMotion ? 0.01 : 4.2;
+    const form = clamp01((t - 0.1) / formDur);        // assembly progress
+    const grow = easeInOut(form);
+    const rotY = reduceMotion ? 0.28 : 0.42 * Math.sin(t * 0.33) + 0.16;
+    const rotZ = -0.06 + (reduceMotion ? 0 : 0.025 * Math.sin(t * 0.21));
+    const rotX = -0.10 + (reduceMotion ? 0 : 0.05 * Math.sin(t * 0.23));
+    const beatAmt = reduceMotion ? 0 : heartbeat(Math.max(0, t - 3.0));
+    const beat = 1 + 0.06 * beatAmt * easeOutCubic(clamp01((t - 3.0) / 1.5));
     const cy = Math.cos(rotY), sy = Math.sin(rotY);
     const cxr = Math.cos(rotX), sxr = Math.sin(rotX);
-    const camDist = 90;
+    const cz = Math.cos(rotZ), sz = Math.sin(rotZ);
+    const camDist = 80;
 
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#000";
-    ctx.fillRect(0, 0, W, H);
+    drawBackground(t);
 
-    const glowR = layout.scale * 26 * bloom;
-    if (glowR > 1) {
-      const grd = ctx.createRadialGradient(layout.cx, layout.cy, 0, layout.cx, layout.cy, glowR);
-      grd.addColorStop(0, "rgba(200, 20, 95, 0.22)");
-      grd.addColorStop(0.6, "rgba(120, 10, 60, 0.07)");
+    // halo behind the heart
+    const glowR = layout.scale * 27 * (0.25 + 0.75 * grow);
+    {
+      const pulse = 1 + 0.05 * beatAmt;
+      const grd = ctx.createRadialGradient(layout.cx, layout.cy, 0, layout.cx, layout.cy, glowR * pulse);
+      grd.addColorStop(0, "rgba(255, 40, 120, " + (0.30 * grow + 0.06 * beatAmt).toFixed(3) + ")");
+      grd.addColorStop(0.45, "rgba(170, 10, 80, " + (0.12 * grow).toFixed(3) + ")");
       grd.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = grd;
       ctx.fillRect(0, 0, W, H);
     }
 
-    const eps = 0.004;
+    const scaleNow = layout.scale * beat;
+    // positions
     for (let p = 0; p < verts.length; p++) {
       const q = verts[p];
-      const P = heartPoint(q.u, q.s, q.side, bloom);
-      let n;
-      if (q.s < 0.01) n = [0, 0, q.side];
-      else {
-        const Pu1 = heartPoint(q.u + eps, q.s, q.side, bloom);
-        const Pu0 = heartPoint(q.u - eps, q.s, q.side, bloom);
-        const Ps1 = heartPoint(q.u, Math.min(1, q.s + eps), q.side, bloom);
-        const Ps0 = heartPoint(q.u, Math.max(0, q.s - eps), q.side, bloom);
-        const a = [Pu1[0] - Pu0[0], Pu1[1] - Pu0[1], Pu1[2] - Pu0[2]];
-        const b = [Ps1[0] - Ps0[0], Ps1[1] - Ps0[1], Ps1[2] - Ps0[2]];
-        n = norm([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]);
-        if (n[2] * q.side < 0) n = [-n[0], -n[1], -n[2]];
-      }
+      const P = heartPoint(q.u, q.s, q.side, 1);
       let x = P[0] * cy + P[2] * sy;
       let z = -P[0] * sy + P[2] * cy;
       let y = P[1];
-      const y2 = y * cxr - z * sxr;
+      let y2 = y * cxr - z * sxr;
       const z2 = y * sxr + z * cxr;
-      let nx = n[0] * cy + n[2] * sy;
-      let nz = -n[0] * sy + n[2] * cy;
-      const ny2 = n[1] * cxr - nz * sxr;
-      const nz2 = n[1] * sxr + nz * cxr;
-      const persp = camDist / (camDist - z2);
+      const x2 = x * cz - y2 * sz;
+      y2 = x * sz + y2 * cz;
       const o = p * 5;
-      VP[o] = layout.cx + x * layout.scale * persp * beat;
-      VP[o + 1] = layout.cy - y2 * layout.scale * persp * beat;
+      WPOS[o] = x2; WPOS[o + 1] = y2; WPOS[o + 2] = z2;
+      const persp = camDist / (camDist - z2);
+      VP[o] = layout.cx + x2 * scaleNow * persp;
+      VP[o + 1] = layout.cy - y2 * scaleNow * persp;
       VP[o + 2] = z2;
-      VP[o + 3] = shade([nx, ny2, nz2]);
+    }
+    // normals from neighbouring grid vertices (central differences)
+    const per = (NS + 1) * NU;
+    for (let p = 0; p < verts.length; p++) {
+      const q = verts[p];
+      const sd = q.side > 0 ? 0 : 1;
+      const j = Math.round(q.s * NS);
+      const i = Math.round(q.u / (Math.PI * 2) * NU) % NU;
+      const ia = vid(sd, j, i + 1) * 5, ib = vid(sd, j, i - 1) * 5;
+      const jc = Math.min(NS, j + 1), jd = Math.max(0, j - 1);
+      const ic = vid(sd, jc, i) * 5, id = vid(sd, jd, i) * 5;
+      const ax = WPOS[ia] - WPOS[ib], ay = WPOS[ia + 1] - WPOS[ib + 1], az = WPOS[ia + 2] - WPOS[ib + 2];
+      const bx = WPOS[ic] - WPOS[id], by = WPOS[ic + 1] - WPOS[id + 1], bz = WPOS[ic + 2] - WPOS[id + 2];
+      let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nx /= l; ny /= l; nz /= l;
+      if (nz * q.side < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      const diffuse = Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]);
+      const spec = Math.pow(Math.max(0, nx * HALF[0] + ny * HALF[1] + nz * HALF[2]), 26);
+      const rim = Math.pow(1 - Math.abs(nz), 3.2) * 0.5;
+      const upBias = 0.06 * clamp01(WPOS[p * 5 + 1] / 14);
+      const o = p * 5;
+      VP[o + 3] = clamp01(0.30 + diffuse * 0.58 + spec * 0.8 + rim * 0.9 + upBias);
+      VP[o + 4] = Math.abs(nz);
     }
 
-    // rasterize the surface into the character grid (z-buffer), keeping the front-most shade
     zbuf.fill(-1e9);
-    for (let k = 0; k < tris.length; k += 3) {
-      rasterTri(tris[k], tris[k + 1], tris[k + 2]);
+    calibrateWinding();
+    for (let k = 0; k < tris.length; k += 3) rasterTri(tris[k], tris[k + 1], tris[k + 2]);
+
+    // inner glow core (faint second shell): a soft heart-shaped light in the middle
+    if (grow > 0.2) {
+      const coreA = 0.22 * (grow - 0.2) / 0.8 + 0.08 * beatAmt;
+      ctx.globalCompositeOperation = "lighter";
+      const cr = layout.scale * 11 * beat;
+      const cg = ctx.createRadialGradient(layout.cx, layout.cy + layout.scale * 1.5, 0, layout.cx, layout.cy + layout.scale * 1.5, cr);
+      cg.addColorStop(0, "rgba(255,120,190," + coreA.toFixed(3) + ")");
+      cg.addColorStop(0.5, "rgba(255,40,130," + (coreA * 0.45).toFixed(3) + ")");
+      cg.addColorStop(1, "rgba(255,0,90,0)");
+      ctx.fillStyle = cg;
+      ctx.fillRect(layout.cx - cr, layout.cy - cr, cr * 2, cr * 2 + layout.scale * 3);
+      ctx.globalCompositeOperation = "source-over";
     }
 
     const glyphs = Array.from(glyphWord);
     const L = glyphs.length;
-    const appear = Math.min(1, t / 0.6);
     const cw = cellW / dpr, chh = cellH / dpr;
-    // grid origin: centre columns on the heart centre
     const ox = layout.cx - Math.floor(layout.cx / gw) * gw - gw / 2;
+
+    // glow pass target
+    const gs = dpr * 0.5;
+    glowCtx.setTransform(1, 0, 0, 1, 0, 0);
+    glowCtx.clearRect(0, 0, glowLayer.width, glowLayer.height);
+    glowCtx.setTransform(gs, 0, 0, gs, 0, 0);
+    glowCtx.globalCompositeOperation = "lighter";
+
+    const forming = form < 1;
+    let lastAlpha = -1;
     for (let r = 0; r < rows; r++) {
       const py = r * gh + gh / 2;
       for (let c = 0; c < cols; c++) {
@@ -228,41 +425,90 @@
         if (z < -1e8) continue;
         const ch = glyphs[(c + r * 3) % L];
         if (ch === " ") continue;
-        let sh = sbuf[idx];
-        const depthFade = Math.max(0.6, Math.min(1.08, 0.9 + z / 30));
-        sh *= depthFade;
-        const row = Math.max(0, Math.min(PALETTE.length - 1, Math.round(sh * (PALETTE.length - 1))));
-        const px = ox + c * gw + gw / 2;
-        ctx.globalAlpha = appear;
-        ctx.drawImage(atlas, charIndex.get(ch) * cellW, row * cellH, cellW, cellH, px - cw / 2, py - chh / 2, cw, chh);
+        const ci = charIndex.get(ch);
+
+        const depth = clamp01((z + 12) / 24);
+        const sh = Math.min(1, sbuf[idx] * (0.76 + 0.28 * depth) + 0.07);
+        const row = Math.max(0, Math.min(NP - 1, Math.round(sh * (NP - 1))));
+        const tx = ox + c * gw + gw / 2;
+        let size = (0.80 + 0.20 * depth) * (0.84 + 0.16 * fbuf[idx]);
+
+        let px = tx, pyy = py, alpha = 1;
+        if (forming) {
+          const d = seedD[idx];
+          const local = clamp01((form - d * 0.45) / 0.55);
+          const ee = easeOutCubic(local);
+          const sx0 = seedX[idx], sy0 = seedY[idx];
+          const swirl = (1 - ee) * 12;
+          px = sx0 + (tx - sx0) * ee + Math.sin(ee * 6.28 + d * 10) * swirl;
+          pyy = sy0 + (py - sy0) * ee + Math.cos(ee * 6.28 + d * 10) * swirl;
+          alpha = clamp01(local * 2.2);
+          size *= 0.85 + 0.15 * ee;
+          if (alpha <= 0.01) continue;
+        }
+
+        if (alpha !== lastAlpha) { ctx.globalAlpha = alpha; lastAlpha = alpha; }
+        const w = cw * size, h = chh * size;
+        ctx.drawImage(atlas, ci * cellW, row * cellH, cellW, cellH, px - w / 2, pyy - h / 2, w, h);
+
+        const bright = sh * alpha;
+        if (bright > 0.42) {
+          glowCtx.globalAlpha = Math.min(1, (bright - 0.42) * 1.9);
+          const gsz = size * 1.25;
+          glowCtx.drawImage(glowAtlas, ci * cellW, 0, cellW, cellH, px - (cw * gsz) / 2, pyy - (chh * gsz) / 2, cw * gsz, chh * gsz);
+        }
       }
     }
     ctx.globalAlpha = 1;
+
+    // composite bloom
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.85;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(glowLayer, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  let frontSignNeg = false;
+  function calibrateWinding() {
+    // pick the winding of the front-facing centre vertex of the front shell
+    const o = vid(0, 0, 0) * 5;
+    // screen y grows downward; a front face has nz > 0. Determine sign from a triangle of the front shell near centre.
+    const k = tris.indexOf(vid(0, 0, 0));
+    const t = Math.floor(k / 3) * 3;
+    const A = tris[t] * 5, B = tris[t + 1] * 5, C = tris[t + 2] * 5;
+    const ar = (VP[B] - VP[A]) * (VP[C + 1] - VP[A + 1]) - (VP[C] - VP[A]) * (VP[B + 1] - VP[A + 1]);
+    frontSignNeg = ar < 0;
   }
 
   function rasterTri(ia, ib, ic) {
     const a = ia * 5, b = ib * 5, c = ic * 5;
-    let x0 = VP[a], y0 = VP[a + 1], x1 = VP[b], y1 = VP[b + 1], x2 = VP[c], y2 = VP[c + 1];
+    const x0 = VP[a], y0 = VP[a + 1], x1 = VP[b], y1 = VP[b + 1], x2 = VP[c], y2 = VP[c + 1];
     const area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
     if (Math.abs(area) < 1e-6) return;
-    const minC = Math.max(0, Math.floor(Math.min(x0, x1, x2) / gw));
-    const maxC = Math.min(cols - 1, Math.ceil(Math.max(x0, x1, x2) / gw));
-    const minR = Math.max(0, Math.floor(Math.min(y0, y1, y2) / gh));
-    const maxR = Math.min(rows - 1, Math.ceil(Math.max(y0, y1, y2) / gh));
+    // back faces: skip surfaces facing away (both shells are closed; saves work and avoids bleed)
+    const minC = Math.max(0, Math.floor((Math.min(x0, x1, x2) - gw) / gw));
+    const maxC = Math.min(cols - 1, Math.ceil((Math.max(x0, x1, x2) + gw) / gw));
+    const minR = Math.max(0, Math.floor(Math.min(y0, y1, y2) / gh) - 1);
+    const maxR = Math.min(rows - 1, Math.ceil(Math.max(y0, y1, y2) / gh) + 1);
     const ox = layout.cx - Math.floor(layout.cx / gw) * gw - gw / 2;
     for (let r = minR; r <= maxR; r++) {
       const py = r * gh + gh / 2;
       for (let cc = minC; cc <= maxC; cc++) {
         const px = ox + cc * gw + gw / 2;
-        let w0 = ((x1 - px) * (y2 - py) - (x2 - px) * (y1 - py)) / area;
-        let w1 = ((x2 - px) * (y0 - py) - (x0 - px) * (y2 - py)) / area;
-        let w2 = 1 - w0 - w1;
+        const w0 = ((x1 - px) * (y2 - py) - (x2 - px) * (y1 - py)) / area;
+        const w1 = ((x2 - px) * (y0 - py) - (x0 - px) * (y2 - py)) / area;
+        const w2 = 1 - w0 - w1;
         if (w0 < -0.001 || w1 < -0.001 || w2 < -0.001) continue;
         const z = w0 * VP[a + 2] + w1 * VP[b + 2] + w2 * VP[c + 2];
         const idx = r * cols + cc;
         if (z > zbuf[idx]) {
           zbuf[idx] = z;
           sbuf[idx] = w0 * VP[a + 3] + w1 * VP[b + 3] + w2 * VP[c + 3];
+          fbuf[idx] = w0 * VP[a + 4] + w1 * VP[b + 4] + w2 * VP[c + 4];
         }
       }
     }
