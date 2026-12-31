@@ -850,29 +850,20 @@
       if (t >= cues[i][0] && t < cues[i][1]) { found = i; break; }
     }
     if (found < 0) { setLyric(-1, ""); return; }
-    const [s0, e0, full, wt] = cues[found];
-    // hand-typed feel: each word is typed letter by letter while it is being sung,
-    // with small uneven gaps between keystrokes
-    const words = full.split(" ");
-    let outTxt = "", typing = false;
-    for (let i = 0; i < words.length; i++) {
-      const w = words[i], tw = wt && wt[i] ? wt[i] : [s0, s0];
-      if (t < tw[0]) break;
-      const span = Math.max(0.12, tw[1] - tw[0]);
-      let shown = w.length;
-      if (t < tw[1]) {
-        // uneven keystroke timing (deterministic per letter)
-        let acc = 0, tot = 0; const ks = [];
-        for (let c = 0; c < w.length; c++) { const j = 0.55 + ((Math.sin((i * 31 + c * 17 + found * 7) * 12.9898) * 43758.5453) % 1 + 1) % 1; ks.push(j); tot += j; }
-        const p = (t - tw[0]) / span * tot; shown = 0;
-        for (let c = 0; c < w.length; c++) { acc += ks[c]; if (acc <= p) shown = c + 1; else break; }
-        shown = Math.max(1, shown); typing = true;
-      }
-      outTxt += (i ? " " : "") + w.slice(0, shown);
-      if (shown < w.length) break;
+    const [s0, e0, full] = cues[found];
+    // typed by hand: one letter after another across the whole line, uneven keystrokes
+    const dur = Math.max(1.2, (e0 - s0) * 0.9);
+    let tot = 0; const ks = [];
+    for (let c = 0; c < full.length; c++) {
+      const j = 0.6 + ((Math.sin((c * 17 + found * 7) * 12.9898) * 43758.5453) % 1 + 1) % 1 * 0.8 + (full[c] === " " ? 0.5 : 0) + (",.?!".includes(full[c]) ? 0.9 : 0);
+      ks.push(j); tot += j;
     }
+    const p = Math.max(0, (t - s0) / dur) * tot;
+    let shown = 0, acc = 0;
+    for (let c = 0; c < full.length; c++) { acc += ks[c]; if (acc <= p) shown = c + 1; else break; }
+    const typing = shown < full.length;
     lyricsEl.classList.toggle("typing", typing);
-    setLyric(found, outTxt);
+    setLyric(found, full.slice(0, shown));
   }
   let lyricsRunning = false;
   function startLyricsLoop() {
