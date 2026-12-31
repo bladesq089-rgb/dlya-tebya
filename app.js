@@ -792,34 +792,36 @@
   // ---------- Subtitles ----------
   // Per track: [start, end, text] in seconds of that mp3. Timings from a Whisper (medium) transcription
   // with word timestamps; baby text checked against the lyric captions burned into the source video.
+  // [start, end, text, wordTimes]: wordTimes = [[s,e],...] per word, from Whisper word timestamps
   const LYRICS = {
     baby: [
-      [0.0, 2.6, "Baby, I don't wanna ever fall in love"],
-      [2.7, 5.3, "Взгляни в мои глаза, что ты видишь там?"],
-      [5.5, 8.0, "Не нужны слова, читай всё по губам"],
-      [8.1, 10.4, "Не такой, как все? Это знаю сам"],
-      [10.6, 13.1, "С каждым божьим днём всё ближе к небесам"],
-      [13.3, 15.8, "Да, я поп-звезда, я кручу косой в машине, а"],
-      [15.9, 18.1, "Мои деньги знают, через что вместе прошли мы, а"],
-      [18.2, 20.8, "Я у микрофона, значит, делаю красиво, а"],
+      [0.0, 2.6, "Baby, I don't wanna ever fall in love", [[0.0, 0.6], [0.84, 0.96], [0.94, 1.06], [0.98, 1.1], [1.2, 1.4], [1.4, 1.64], [1.64, 2.02], [2.02, 2.42]]],
+      [2.7, 5.3, "Взгляни в мои глаза, что ты видишь там?", [[2.74, 3.02], [3.02, 3.16], [3.16, 3.3], [3.3, 3.74], [3.88, 4.0], [4.0, 4.28], [4.28, 4.74], [4.74, 5.08]]],
+      [5.5, 8.0, "Не нужны слова, читай всё по губам", [[5.52, 5.64], [5.62, 5.9], [5.9, 6.24], [6.0, 6.24], [6.36, 6.64], [6.72, 6.92], [6.92, 7.52]]],
+      [8.1, 10.4, "Не такой, как все? Это знаю сам", [[8.16, 8.28], [8.26, 8.46], [8.72, 8.98], [9.1, 9.22], [9.12, 9.38], [9.68, 9.98], [9.98, 10.24]]],
+      [10.6, 13.1, "С каждым божьим днём всё ближе к небесам", [[10.62, 10.74], [10.68, 11.0], [11.0, 11.4], [11.4, 11.58], [11.5, 11.62], [11.58, 11.88], [11.88, 12.0], [11.98, 12.58]]],
+      [13.3, 15.8, "Да, я поп-звезда, я кручу косой в машине, а", [[13.36, 13.48], [13.52, 13.64], [13.6, 14.14], [14.18, 14.34], [14.34, 14.68], [14.44, 14.68], [14.68, 15.06], [15.06, 15.18], [15.1, 15.6]]],
+      [15.9, 18.1, "Мои деньги знают, через что вместе прошли мы, а", [[15.96, 16.14], [16.14, 16.38], [16.38, 16.66], [16.48, 16.66], [16.76, 16.96], [16.96, 17.2], [17.06, 17.2], [17.26, 17.38], [17.36, 17.86]]],
+      [18.2, 20.8, "Я у микрофона, значит, делаю красиво, а", [[18.22, 18.52], [18.52, 18.7], [18.7, 19.3], [18.8, 19.3], [19.34, 19.62], [19.86, 20.08], [20.08, 20.62]]],
     ],
     lovesong: [
-      [0.0, 4.9, "However far away,"],
-      [5.3, 9.2, "I will always love you"],
-      [9.5, 13.6, "However long I stay,"],
-      [14.1, 17.9, "I will always love you"],
+      [0.0, 4.9, "However far away,", [[0.0, 0.6], [1.56, 2.16], [3.06, 3.66]]],
+      [5.3, 9.2, "I will always love you", [[5.42, 5.82], [5.82, 6.36], [6.36, 6.96], [7.1, 7.64], [7.64, 8.24]]],
+      [9.5, 13.6, "However long I stay,", [[9.6, 10.2], [10.24, 10.84], [11.3, 11.9], [12.0, 12.6]]],
+      [14.1, 17.9, "I will always love you", [[14.22, 14.54], [14.54, 15.14], [15.22, 15.82], [15.82, 16.42], [16.46, 17.06]]],
     ],
     mistake: [
-      [0.8, 5.7, "I know if you look for me, I look you in the eye"],
-      [5.7, 11.1, "I know if you look for me, I look you in the eye"],
-      [11.1, 15.7, "I know if you look for me, I look you in the eye"],
-      [15.8, 20.6, "I know if you look for me, I look you in the eye"],
-      [20.6, 25.2, "I know if you look for me, I look you in the eye"],
-      [25.3, 29.9, "I know if you look for me, I look you in the eye"],
-      [30.0, 34.5, "I know if you look for me, I'll look you in the eye"],
-      [34.6, 39.9, "I know if you look for me, I'll look you in the eye"],
+      [0.8, 5.7, "I know if you look for me, I look you in the eye", [[0.9, 1.5], [1.62, 2.1], [2.1, 2.36], [2.36, 2.66], [2.66, 2.86], [2.86, 3.24], [3.24, 3.68], [3.78, 3.9], [3.9, 4.12], [4.12, 4.6], [4.6, 4.98], [4.98, 5.36], [5.36, 5.7]]],
+      [5.7, 11.1, "I know if you look for me, I look you in the eye", [[5.7, 6.3], [6.54, 6.96], [6.96, 7.24], [7.06, 7.24], [7.24, 7.52], [7.52, 7.74], [7.74, 8.1], [8.1, 8.5], [8.58, 8.7], [8.7, 9.06], [8.8, 9.06], [9.06, 9.5], [9.5, 9.82]]],
+      [11.1, 15.7, "I know if you look for me, I look you in the eye", [[11.1, 11.26], [11.26, 11.66], [11.66, 11.9], [11.9, 12.22], [12.22, 12.62], [12.62, 12.94], [12.94, 13.25], [13.25, 13.41], [13.41, 13.81], [13.81, 14.13], [14.13, 14.37], [14.37, 14.69], [14.69, 15.01]]],
+      [15.8, 20.6, "I know if you look for me, I look you in the eye", [[15.8, 15.97], [15.97, 16.38], [16.38, 16.63], [16.63, 16.97], [16.97, 17.38], [17.38, 17.72], [17.72, 18.05], [18.05, 18.21], [18.21, 18.63], [18.63, 18.96], [18.96, 19.21], [19.21, 19.55], [19.55, 19.88]]],
+      [20.6, 25.2, "I know if you look for me, I look you in the eye", [[20.7, 20.82], [20.8, 21.22], [21.22, 21.48], [21.48, 21.78], [21.78, 22.02], [22.02, 22.36], [22.36, 22.76], [22.8, 23.14], [23.14, 23.44], [23.44, 24.04], [24.1, 24.22], [24.18, 24.66], [24.66, 24.84]]],
+      [25.3, 29.9, "I know if you look for me, I look you in the eye", [[25.3, 25.46], [25.46, 25.86], [25.86, 26.1], [26.1, 26.42], [26.42, 26.82], [26.82, 27.14], [27.14, 27.45], [27.45, 27.61], [27.61, 28.01], [28.01, 28.33], [28.33, 28.57], [28.57, 28.89], [28.89, 29.21]]],
+      [30.0, 34.5, "I know if you look for me, I'll look you in the eye", [[30.0, 30.15], [30.15, 30.51], [30.51, 30.74], [30.74, 31.03], [31.03, 31.4], [31.4, 31.69], [31.69, 31.99], [31.99, 32.35], [32.35, 32.72], [32.72, 33.02], [33.02, 33.24], [33.24, 33.53], [33.53, 33.83]]],
+      [34.6, 39.9, "I know if you look for me, I'll look you in the eye", [[34.6, 34.77], [34.77, 35.21], [35.21, 35.47], [35.47, 35.81], [35.81, 36.25], [36.25, 36.59], [36.59, 36.94], [36.94, 37.37], [37.37, 37.81], [37.81, 38.15], [38.15, 38.41], [38.41, 38.76], [38.76, 39.1]]],
     ],
   };
+
   const lyricsEl = document.getElementById("lyrics");
   const lyricsText = document.getElementById("lyricsText");
   let lyricShown = null;
@@ -848,11 +850,29 @@
       if (t >= cues[i][0] && t < cues[i][1]) { found = i; break; }
     }
     if (found < 0) { setLyric(-1, ""); return; }
-    const [s0, e0, full] = cues[found];
-    // typewriter: the line is typed out over the first 75% of its time, in sync with the song
-    const k = Math.min(1, Math.max(0, (t - s0) / Math.max(0.3, (e0 - s0) * 0.75)));
-    const n = Math.max(1, Math.ceil(full.length * k));
-    setLyric(found, full.slice(0, n));
+    const [s0, e0, full, wt] = cues[found];
+    // hand-typed feel: each word is typed letter by letter while it is being sung,
+    // with small uneven gaps between keystrokes
+    const words = full.split(" ");
+    let outTxt = "", typing = false;
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i], tw = wt && wt[i] ? wt[i] : [s0, s0];
+      if (t < tw[0]) break;
+      const span = Math.max(0.12, tw[1] - tw[0]);
+      let shown = w.length;
+      if (t < tw[1]) {
+        // uneven keystroke timing (deterministic per letter)
+        let acc = 0, tot = 0; const ks = [];
+        for (let c = 0; c < w.length; c++) { const j = 0.55 + ((Math.sin((i * 31 + c * 17 + found * 7) * 12.9898) * 43758.5453) % 1 + 1) % 1; ks.push(j); tot += j; }
+        const p = (t - tw[0]) / span * tot; shown = 0;
+        for (let c = 0; c < w.length; c++) { acc += ks[c]; if (acc <= p) shown = c + 1; else break; }
+        shown = Math.max(1, shown); typing = true;
+      }
+      outTxt += (i ? " " : "") + w.slice(0, shown);
+      if (shown < w.length) break;
+    }
+    lyricsEl.classList.toggle("typing", typing);
+    setLyric(found, outTxt);
   }
   let lyricsRunning = false;
   function startLyricsLoop() {
