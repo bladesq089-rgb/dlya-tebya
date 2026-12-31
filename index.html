@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>для тебя 🌸</title>
+<meta name="description" content="Маленькое признание: сердце, собранное из слов, и музыка.">
+<meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:title" content="для тебя 🌸">
+<meta property="og:description" content="Сердце из слов «позволь мне любить только тебя» и музыка. Открой ✨">
+<meta property="og:image" content="https://bladesq089-rgb.github.io/dlya-tebya/og.png">
+<meta property="og:url" content="https://bladesq089-rgb.github.io/dlya-tebya/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="для тебя 🌸">
+<meta name="twitter:image" content="https://bladesq089-rgb.github.io/dlya-tebya/og.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💗</text></svg>">
+<link rel="stylesheet" href="style.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<main id="stage">
+  <canvas id="rose" aria-label="Сердце из слов"></canvas>
+  <div id="caption" aria-live="polite"><div class="cap-small" id="capSmall"></div><div class="cap-main"><span id="captionText"></span><span class="caret" id="caret">|</span></div></div>
+
+  <section id="editor" aria-hidden="true">
+    <header class="bar">
+      <span class="dots"><i class="r"></i><i class="y"></i><i class="g"></i></span>
+      <span class="tab">heart.py — main()</span>
+      <span class="close">×</span>
+    </header>
+    <div class="codewrap"><pre id="code"></pre></div>
+  </section>
+
+  <button id="sound" class="sound" aria-label="Выключить музыку" hidden>
+    <svg viewBox="0 0 24 24" class="on"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <svg viewBox="0 0 24 24" class="off"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+  </button>
+</main>
+
+<div id="intro">
+  <button id="open" class="open"><span>открыть</span> <span class="spark">✨</span></button>
+</div>
+
+<audio id="music" src="music.mp3" loop preload="auto" playsinline></audio>
+<script src="app.js"></script>
+</body>
+</html>
